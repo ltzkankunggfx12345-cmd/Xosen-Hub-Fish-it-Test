@@ -1,0 +1,336 @@
+--[[ 
+   XosenHub AutoFarm + Teleport [Free 🐟]
+   ฟีเจอร์หลัก:
+   - AutoFish (ถือเบ็ด, ชาร์จ, โยน, ดึงอัตโนมัติ)
+   - AutoSell (ขายของทั้งหมดอัตโนมัติ)
+   - Shop (ซื้อคันเบ็ดและเหยื่อ พร้อมสวมใส่อัตโนมัติ)
+   - Teleport (TP ไปตำแหน่งที่กำหนดด้วย CFrame)
+   - UI ปุ่มสวยงามพร้อมแจ้งเตือน
+--]]
+
+-- Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+
+-- Toggle Variables
+getgenv().AutoFish = false
+getgenv().AutoSell = false
+getgenv().AutoSellRunning = false
+
+-- โหลด Net Module
+local Rep = ReplicatedStorage
+local Net = Rep:WaitForChild("Packages")
+    :WaitForChild("_Index")
+    :WaitForChild("sleitnick_net@0.2.0")
+    :WaitForChild("net")
+
+-- Fishing Remotes
+local Equip = Net:WaitForChild("RE/EquipToolFromHotbar")
+local Charge = Net:WaitForChild("RF/ChargeFishingRod")
+local StartMini = Net:WaitForChild("RF/RequestFishingMinigameStarted")
+local Complete = Net:WaitForChild("RE/FishingCompleted")
+
+-- Sell Remote
+local SellAll = Net:WaitForChild("RF/SellAllItems")
+
+-- ฟังก์ชันสวมใส่คันเบ็ด
+local function EquipRod()
+    pcall(function()
+        Equip:FireServer(1)
+    end)
+end
+
+-- ฟังก์ชันชาร์จคันเบ็ด
+local function ChargeRod()
+    pcall(function()
+        Charge:InvokeServer()
+    end)
+end
+
+-- ฟังก์ชันโยนคันเบ็ด
+local function CastRod()
+    pcall(function()
+        local args = {
+            -1.233184814453125,
+            0.8848462359244913,
+            1763383788.552659
+        }
+        StartMini:InvokeServer(unpack(args))
+    end)
+end
+
+-- ฟังก์ชันดึงคันเบ็ด
+local function ReelRod()
+    pcall(function()
+        Complete:FireServer()
+    end)
+end
+
+-- ลูป AutoFish
+local function AutoFishLoop()
+    task.spawn(function()
+        while getgenv().AutoFish do
+            EquipRod()
+            task.wait(0.1)
+            ChargeRod()
+            task.wait(0.1)
+            CastRod()
+            task.wait(math.random(3, 4))
+            ReelRod()
+            task.wait(0.2)
+        end
+    end)
+end
+
+-- ฟังก์ชันขายของทั้งหมด
+local function SellAllItems()
+    pcall(function()
+        SellAll:InvokeServer()
+        print("[AutoSell] ขายของทั้งหมดเรียบร้อย")
+    end)
+end
+
+-- ลูป AutoSell
+local function AutoSellLoop()
+    if getgenv().AutoSellRunning then return end
+    getgenv().AutoSellRunning = true
+    task.spawn(function()
+        while getgenv().AutoSell do
+            SellAllItems()
+            task.wait(1)
+        end
+        getgenv().AutoSellRunning = false
+    end)
+end
+
+-- ฟังก์ชัน Teleport
+local function TeleportTo(cframe)
+    if Character and Character:FindFirstChild("HumanoidRootPart") then
+        pcall(function()
+            Character.HumanoidRootPart.CFrame = cframe
+            print("[TP] Teleport สำเร็จ!")
+        end)
+    end
+end
+
+-- โหลด UI Library
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/x2zu/OPEN-SOURCE-UI-ROBLOX/refs/heads/main/X2ZU%20UI%20ROBLOX%20OPEN%20SOURCE/DummyUi-leak-by-x2zu/fetching-main/Tools/Framework.luau"))()
+local Window = Library:Window({
+    Title = "XosenHub [ Fish it Free 🐟 ]",
+    Desc = "Xosen on Top",
+    Icon = 105059922903197,
+    Theme = "Dark",
+    Config = { Keybind = Enum.KeyCode.LeftControl, Size = UDim2.new(0, 500, 0, 500) },
+    CloseUIButton = { Enabled = true, Text = "Xosen" }
+})
+
+-- AutoFarm Tab
+local Tab = Window:Tab({Title = "AutoFarm", Icon = "star"})
+Tab:Section({Title = "Fishing Features 😎"})
+
+-- ปุ่ม AutoFish Toggle
+Tab:Toggle({
+    Title = "AutoFish 🎣",
+    Desc = "เปิด/ปิด AutoFish อัตโนมัติ",
+    Value = false,
+    Callback = function(v)
+        getgenv().AutoFish = v
+        if v then
+            AutoFishLoop()
+            print("[AutoFish] เริ่มทำงาน")
+        else
+            print("[AutoFish] หยุดทำงาน")
+        end
+    end
+})
+
+Tab:Section({Title = "Sell Features 😎"})
+
+-- ปุ่ม AutoSell Toggle
+Tab:Toggle({
+    Title = "AutoSell 🔥",
+    Desc = "เปิด/ปิดขายของทั้งหมดอัตโนมัติ",
+    Value = false,
+    Callback = function(v)
+        getgenv().AutoSell = v
+        if v then
+            AutoSellLoop()
+            print("[AutoSell] เปิดอัตโนมัติ")
+        else
+            print("[AutoSell] ปิดอัตโนมัติ")
+        end
+    end
+})
+
+-- ปุ่มขายของทันที
+Tab:Button({
+    Title = "Sell All",
+    Desc = "ขายของทั้งหมดทันที",
+    Callback = function()
+        SellAllItems()
+    end
+})
+
+-- Shop Tab
+local ShopTab = Window:Tab({Title = "Merchant 🛒", Icon = "shopping_cart"})
+ShopTab:Section({Title = "Rob Merchant"})
+
+-- ปุ่มซื้อคันเบ็ด
+ShopTab:Button({
+    Title = "Buy Luck Rob",
+    Desc = "ซื้อคันเบ็ดและสวมใส่อัตโนมัติ",
+    Callback = function()
+        -- ซื้อคันเบ็ด
+        local argsPurchase = {79} -- ใส่ ID ของคันเบ็ดที่ต้องการซื้อ
+        pcall(function()
+            Net:WaitForChild("RF/PurchaseFishingRod"):InvokeServer(unpack(argsPurchase))
+            print("[Shop] ซื้อคันเบ็ดเรียบร้อย")
+        end)
+
+        -- สวมใส่คันเบ็ด
+        local argsEquip = {"7f78a3d0-4dbf-481b-a0ef-06428849e5a2", "Luck Robs"}
+        pcall(function()
+            Net:WaitForChild("RE/EquipItem"):FireServer(unpack(argsEquip))
+            print("[Shop] สวมใส่คันเบ็ดเรียบร้อย")
+        end)
+    end
+})
+
+ShopTab:Section({Title = "Bait Merchant"})
+
+-- ปุ่มซื้อเหยื่อ
+ShopTab:Button({
+    Title = "Buy Topwater Bait",
+    Desc = "ซื้อเหยื่อและสวมใส่อัตโนมัติ",
+    Callback = function()
+        -- ซื้อเหยื่อ
+        local argsPurchase = {10} -- จำนวนหรือ ID ของเหยื่อตามเกม
+        pcall(function()
+            Net:WaitForChild("RF/PurchaseBait"):InvokeServer(unpack(argsPurchase))
+            print("[Shop] ซื้อเหยื่อเรียบร้อย")
+        end)
+
+        -- สวมใส่เหยื่อ
+        local argsEquip = {10} -- จำนวนหรือ ID ของเหยื่อตามเกม
+        pcall(function()
+            Net:WaitForChild("RE/EquipBait"):FireServer(unpack(argsEquip))
+            print("[Shop] สวมใส่เหยื่อเรียบร้อย")
+        end)
+    end
+})
+
+-- Teleport Tab
+local TPTab = Window:Tab({Title = "Teleport", Icon = "navigation"})
+TPTab:Section({Title = "Teleport Islands"})
+
+-- ตัวอย่างปุ่ม TP (เปลี่ยน CFrame เอง)
+TPTab:Button({
+    Title = "Tropical Grove",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(-2044.68445, 6.26801682, 3661.46484, -0.741214335, -2.06741357e-09, 0.671268463, 1.12725411e-08, 1, 1.55269948e-08, -0.671268463, 1.9075733e-08, -0.741214335) -- <-- เปลี่ยน CFrame ที่นี่
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Crater Islands",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(968.809143, 7.36203814, 4873.27344, -0.985133767, -1.85155766e-08, -0.171788901, -1.01766808e-08, 1, -4.94221943e-08, 0.171788901, -4.69392347e-08, -0.985133767)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Srshypus Statue",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(-3817.23047, -128.61467, -1011.20361, 0.300996691, 2.54100208e-08, -0.953625202, 7.85704088e-08, 1, 5.14452161e-08, 0.953625202, -9.04115609e-08, 0.300996691)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Ancient Jungle",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(1490.24255, 7.41708279, -433.639313, 0.999643147, 9.09547495e-08, -0.0267133899, -9.23832246e-08, 1, -5.22399866e-08, 0.0267133899, 5.46892132e-08, 0.999643147)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Weather Machine",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(-1494.38464, 6.49999952, 1886.87061, 0.903461397, 3.64290038e-08, -0.428669453, -2.90398425e-08, 1, 2.3777357e-08, 0.428669453, -9.03343089e-09, 0.903461397)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Crystal Islands",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(901.263, 30.2121716, 4987.66113, -0.946715295, 5.53138406e-08, -0.322071612, 3.19892095e-08, 1, 7.77130396e-08, 0.322071612, 6.32693045e-08, -0.946715295)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Teleport",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(0, 10, 0)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Teleport",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(0, 10, 0)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Teleport",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(0, 10, 0)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Teleport",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(0, 10, 0)
+        TeleportTo(myCFrame)
+    end
+})
+
+TPTab:Button({
+    Title = "Teleport",
+    Desc = "กดเพื่อ TP ไปตำแหน่งที่กำหนด",
+    Callback = function()
+        local myCFrame = CFrame.new(0, 10, 0)
+        TeleportTo(myCFrame)
+    end
+})
+
+
+-- แจ้งเตือนโหลดเสร็จ
+Window:Notify({
+    Title = "XosenHub",
+    Desc = "ฟีเจอร์ AutoFish, AutoSell, Shop & Teleport โหลดเสร็จแล้ว!",
+    Time = 4
+})
